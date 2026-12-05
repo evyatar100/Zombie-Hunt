@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zombie Hunt</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #101014;
+      color: #f2f2f2;
+      font: 16px/1.45 "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    #display {
+      position: fixed;
+      inset: 0;
+    }
+    #display > * {
+      width: 100%;
+      height: 100%;
+    }
+    #help, #status {
+      position: fixed;
+      z-index: 5;
+      padding: 10px 14px;
+      background: rgba(8, 8, 12, 0.88);
+      pointer-events: none;
+    }
+    #help {
+      top: 12px;
+      left: 12px;
+      width: min(280px, 28vw);
+    }
+    #help h1 { margin: 0 0 4px; font-size: 20px; }
+    #help p { margin: 0 0 6px; font-size: 14px; }
+    #status { left: 0; right: 0; bottom: 0; color: #c8c8c8; }
+    #help.hidden, #status.hidden { display: none; }
+    a { color: #f0c36a; }
+  </style>
+  <script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+</head>
+<body>
+  <div id="display"></div>
+  <div id="help">
+    <h1>Zombie Hunt</h1>
+    <p lang="he" dir="rtl">לחצו על המשחק כדי למקד את המקלדת וללכוד את העכבר. Enter מתחיל משחק. WASD לתנועה, העכבר מסובב את המבט, לחיצה שמאלית ירי, לחיצה ימנית אגרוף, R לטעינה, Esc משחרר את העכבר ועוצר.</p>
+    <p>Click the game to focus the keyboard and capture the mouse. Enter starts a round. WASD moves, the mouse looks, left click shoots, right click punches, R reloads, and Esc releases the mouse and pauses.</p>
+    <p>Built with <a href="https://cheerpj.com">CheerpJ</a> for personal, non-commercial play. Sound or saved scores are skipped if the browser cannot provide them.</p>
+  </div>
+  <div id="status">Loading the game… the first visit downloads the Java runtime.</div>
+  <script type="module">
+    const display = document.getElementById("display");
+    const help = document.getElementById("help");
+    const status = document.getElementById("status");
+
+    let accX = 0;
+    let accY = 0;
+    let leftClicks = 0;
+    let rightClicks = 0;
+    let publishScheduled = false;
+
+    function publishPointer() {
+      if (typeof cheerpOSAddStringFile !== "function")
+        return;
+      cheerpOSAddStringFile("/str/pointer.txt",
+        accX + " " + accY + " " + leftClicks + " " + rightClicks);
+    }
+
+    function schedulePublish() {
+      if (publishScheduled)
+        return;
+      publishScheduled = true;
+      requestAnimationFrame(() => {
+        publishScheduled = false;
+        publishPointer();
+      });
+    }
+
+    function overGame(target) {
+      return display.contains(target) || document.pointerLockElement !== null;
+    }
+
+    function focusAndLock(target) {
+      const surface = target instanceof HTMLElement && display.contains(target) ? target : display;
+      surface.tabIndex = 0;
+      surface.focus({ preventScroll: true });
+      if (document.pointerLockElement === surface || typeof surface.requestPointerLock !== "function")
+        return;
+      const pending = surface.requestPointerLock();
+      if (pending && typeof pending.catch === "function")
+        pending.catch(() => {});
+    }
+
+    window.addEventListener("pointermove", (event) => {
+      if (!overGame(event.target))
+        return;
+      const dx = event.movementX || 0;
+      const dy = event.movementY || 0;
+      if (dx === 0 && dy === 0)
+        return;
+      accX += dx;
+      accY += dy;
+      schedulePublish();
+    }, true);
+
+    window.addEventListener("pointerdown", (event) => {
+      if (!display.contains(event.target))
+        return;
+      help.classList.add("hidden");
+      if (event.button === 0)
+        leftClicks += 1;
+      else if (event.button === 2)
+        rightClicks += 1;
+      schedulePublish();
+      focusAndLock(event.target);
+    }, true);
+
+    display.addEventListener("contextmenu", (event) => event.preventDefault());
+    document.addEventListener("pointerlockchange", () => {
+      status.classList.toggle("hidden", document.pointerLockElement !== null);
+    });
+
+    const documentBase = new URL("./", window.location.href).href;
+    try {
+      const jarResponse = await fetch(new URL("zombie-hunt.jar", documentBase));
+      if (!jarResponse.ok)
+        throw new Error("Could not download zombie-hunt.jar (" + jarResponse.status + ")");
+      const jarBytes = new Uint8Array(await jarResponse.arrayBuffer());
+      await cheerpjInit({
+        version: 17,
+        status: "splash",
+        disableScaling: true,
+        javaProperties: ["zombie.hunt.web=true"],
+        overrideShortcuts: (event) => event.key === "F2" || event.key === "Escape" || event.key === " "
+      });
+      // /app/ is the origin root, so a project site such as GitHub Pages cannot
+      // address the jar that way. Hand CheerpJ the bytes fetched from this page.
+      cheerpOSAddStringFile("/str/zombie-hunt.jar", jarBytes);
+      const shell = cheerpjCreateDisplay(-1, -1, display);
+      shell.tabIndex = 0;
+      publishPointer();
+      cheerpjRunMain("Demo3D", "/str/zombie-hunt.jar").catch((error) => {
+        status.classList.remove("hidden");
+        status.textContent = "The game stopped: " + error;
+      });
+      const played = new Set();
+      window.setInterval(async () => {
+        try {
+          const blob = await cjFileBlob("/files/zombie-hunt/audio.txt");
+          const text = await blob.text();
+          for (const line of text.split("\n")) {
+            const tab = line.indexOf("\t");
+            if (tab <= 0 || played.has(line.slice(0, tab)))
+              continue;
+            played.add(line.slice(0, tab));
+            const clip = new Audio(new URL("files/sounds/" + line.slice(tab + 1), documentBase).href);
+            clip.play().catch(() => {});
+          }
+        } catch (ignored) {}
+      }, 150);
+      status.textContent = "Click the game to focus it. Esc releases the mouse.";
+    } catch (error) {
+      status.classList.remove("hidden");
+      status.textContent = "Could not start the game: " + error;
+    }
+  </script>
+</body>
+</html>

@@ -2,5 +2,7 @@ build/
 bin/
 *.class
 files/scores.dat
+web/zombie-hunt.jar
+web/files/
 __pycache__/
 *.pyc

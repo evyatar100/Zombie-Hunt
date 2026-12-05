@@ -1033,7 +1033,10 @@ public class MainPanel extends JPanel implements ActionListener
 		}
 
 		else if(e.getSource() == repaintTimer)
+		{
+			WebInput.poll(listener);
 			repaint();
+		}
 
 		else if(e.getSource() == exit)
 			System.exit(0);

@@ -58,6 +58,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	}
 	public void resetMouse()
 	{
+		if (WebInput.enabled())
+			return;
 		try
 		{
 			Point onScreen = mp.getLocationOnScreen();
@@ -171,7 +173,7 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 
 	public void mouseMoved(MouseEvent e)
 	{
-		if(!gameOn)
+		if (WebInput.enabled() || !gameOn)
 			return;
 
 		int mouseX = e.getXOnScreen();
@@ -192,7 +194,7 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 
 	public void mouseClicked(MouseEvent e) 
 	{
-		if(!gameOn) return;
+		if (WebInput.enabled() || !gameOn) return;
 		if (mp.isDebugMode) return;
 		switch (e.getButton())
 		{
@@ -235,7 +237,7 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	
 	public void mouseEntered(MouseEvent e) 
 	{
-		if(gameOn && !remotePointer)
+		if(gameOn && !remotePointer && !WebInput.enabled())
 			resetMouse();
 
 	}
@@ -258,12 +260,14 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	
 	public void mouseExited(MouseEvent e) 
 	{
-		if(gameOn && !remotePointer)
+		if(gameOn && !remotePointer && !WebInput.enabled())
 			resetMouse();
 	}
 
 	public void mousePressed(MouseEvent e) 
 	{
+		if (WebInput.enabled())
+			return;
 		if (gameOn && mp.isDebugMode)
 			mp.requestDebugKill();
 
@@ -276,6 +280,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 
 	public void mouseDragged(MouseEvent e) 
 	{
+		if (WebInput.enabled())
+			return;
 		mouseMoved(e);
 	}
 

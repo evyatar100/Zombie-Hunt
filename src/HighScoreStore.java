@@ -11,8 +11,16 @@ public final class HighScoreStore
 {
 	private HighScoreStore() {}
 
+	private static boolean web()
+	{
+		return Boolean.getBoolean("zombie.hunt.web");
+	}
+
 	public static Path path()
 	{
+		if (web())
+			return Path.of("/files/zombie-hunt/scores.dat");
+
 		Path home = Path.of(System.getProperty("user.home"));
 		String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
 		if (os.contains("mac"))
@@ -32,16 +40,27 @@ public final class HighScoreStore
 
 	public static int load()
 	{
-		Path current = path();
-		if (Files.exists(current))
-			return read(current);
-
-		Path legacy = Path.of("files", "scores.dat");
-		if (Files.exists(legacy))
+		try
 		{
-			int score = read(legacy);
-			save(score);
-			return score;
+			Path current = path();
+			if (Files.exists(current))
+				return read(current);
+
+			Path[] seeds = web()
+				? new Path[] {Path.of("/app/files/scores.dat"), Path.of("files", "scores.dat")}
+				: new Path[] {Path.of("files", "scores.dat")};
+			for (Path legacy : seeds)
+			{
+				if (!Files.exists(legacy))
+					continue;
+				int score = read(legacy);
+				save(score);
+				return score;
+			}
+		}
+		catch (Exception e)
+		{
+			System.err.println("Could not load high score: " + e);
 		}
 		return 0;
 	}
@@ -63,11 +82,37 @@ public final class HighScoreStore
 	public static void save(int score)
 	{
 		Path target = path();
+		try
+		{
+			writeAtomically(target, score);
+		}
+		catch (Exception atomicFailure)
+		{
+			try
+			{
+				Path directory = target.getParent();
+				if (directory != null)
+					Files.createDirectories(directory);
+				try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(target)))
+				{
+					output.writeObject(Math.max(0, score));
+				}
+			}
+			catch (Exception e)
+			{
+				System.err.println("Could not save high score to " + target + ": " + e);
+			}
+		}
+	}
+
+	private static void writeAtomically(Path target, int score) throws IOException
+	{
 		Path temporary = null;
 		try
 		{
 			Path directory = target.getParent();
-			Files.createDirectories(directory);
+			if (directory != null)
+				Files.createDirectories(directory);
 			temporary = Files.createTempFile(directory, "scores-", ".tmp");
 			try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(temporary)))
 			{
@@ -82,10 +127,7 @@ public final class HighScoreStore
 			{
 				Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
 			}
-		}
-		catch (IOException e)
-		{
-			System.err.println("Could not save high score to " + target + ": " + e);
+			temporary = null;
 		}
 		finally
 		{

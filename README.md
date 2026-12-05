@@ -25,6 +25,21 @@ High scores are stored in your user application-data folder: `~/Library/Applicat
 
 ![A hit: the score jumps to 125](docs/hit.png)
 
+## Play in the browser
+
+The same game runs in a desktop browser via [CheerpJ](https://cheerpj.com) 5.0. CheerpJ 3 only runs Java 8, and CheerpJ 4.3's Java 17 mode stops while starting this jar, so the page loads the current CheerpJ 5.0 runtime with Java 17. CheerpJ is free for personal, educational, and non-commercial use; the page includes the required "Built with CheerpJ" credit. A paid license is only needed to sell or host the game commercially.
+
+From this folder, with JDK 17 or newer:
+
+```bash
+./web/build-web.sh
+python3 -m http.server -d web 8080
+```
+
+Then open http://localhost:8080/. Click the game to focus the keyboard and capture the mouse. Deployment on a Linux server with Docker is in [DEPLOY.md](DEPLOY.md). A GitHub Actions workflow can also publish `web/` to GitHub Pages.
+
+If the browser cannot play Java audio, or cannot store the high-score file, the match still runs. High scores in the browser are kept in the tab's storage when writing succeeds.
+
 ## Build from source
 
 With JDK 17 or newer, from this folder:
