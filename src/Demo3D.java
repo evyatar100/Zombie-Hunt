@@ -12,6 +12,12 @@ public class Demo3D
 {
 	public static void main(String[] args) 
 	{
+		// -Dzh.handheld=true: 640x480 gamepad build (see handheld/README-handheld.md).
+		if (Handheld.enabled())
+		{
+			Handheld.start();
+			return;
+		}
 		Sound.preload();
 		Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
 		final int width = (int) screenSize.getWidth();

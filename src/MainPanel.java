@@ -167,6 +167,7 @@ public class MainPanel extends JPanel implements ActionListener
 			if(text.score>0)
 				page.drawString("Your Score: "+text.score, 15, 65);
 		}
+		listener.paintHandheldMenu(page);
 	}
 
 
@@ -311,6 +312,7 @@ public class MainPanel extends JPanel implements ActionListener
 	}
 	public void pauseGame()
 	{
+		listener.handheldMenuShown(true);
 		setCursor(defult);
 
 		listener.game(false);
@@ -346,6 +348,7 @@ public class MainPanel extends JPanel implements ActionListener
 
 	public void endGame()
 	{
+		listener.handheldMenuShown(false);
 		isGameStarted = false;
 		setCursor(defult);
 

@@ -1,0 +1,52 @@
+# Zombie Hunt - gptokeyb mapping for Anbernic RG353VS (ROCKNIX / PortMaster)
+# Start gptokeyb with:  $GPTOKEYB "java" -c zombiehunt.gptk
+# The game must be started with -Dzh.handheld=true so the keyboard alternatives exist.
+
+# D-pad: menu navigation in menus, look around in game
+up = up
+down = down
+left = left
+right = right
+
+# Face buttons
+# menu: activate highlighted button (New Game / Resume / Exit)
+a = enter
+# menu: activate highlighted button; game: shoot (hold = repeated fire)
+b = space
+# game: punch / melee
+x = leftshift
+# game: reload
+y = r
+
+# Shoulders / triggers
+# game: show map (only if the "show map" cheat is enabled, as in the original)
+l1 = m
+# game: reload (same as Y)
+r1 = r
+# game: punch (same as X)
+l2 = leftshift
+# game: shoot (same as B)
+r2 = space
+
+# Start / Select
+# menu: activate highlighted button
+start = enter
+# Select: pause during game, resume from pause
+back = esc
+# Select + Y: quit the game cleanly (System.exit). Select is gptokeyb's hotkey button.
+y_hk = q
+
+# Left stick: movement
+left_analog_up = w
+left_analog_down = s
+left_analog_left = a
+left_analog_right = d
+
+# Right stick: look
+right_analog_up = up
+right_analog_down = down
+right_analog_left = left
+right_analog_right = right
+
+deadzone_x = 3000
+deadzone_y = 3000

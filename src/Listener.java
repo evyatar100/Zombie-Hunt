@@ -29,6 +29,13 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	
 	boolean [] moveState = new boolean[4];
 
+	// Handheld (gamepad via gptokeyb) keyboard state. Unused on desktop.
+	final boolean handheld = Handheld.enabled();
+	boolean [] lookState = new boolean[4]; // left, right, up, down
+	boolean shootHeld, punchHeld;
+	int menuChoice;
+	javax.swing.JButton [] menuButtons;
+
 	public Listener(MainPanel mp)
 	{
 		super();
@@ -50,6 +57,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 			moveState[i]=false;
 		}
 		gameOn=false;
+		if (handheld)
+			menuButtons = new javax.swing.JButton[] {mp.newGame, mp.resume, mp.exit};
 	}
 	public void setSensitivity(int x)
 	{
@@ -58,7 +67,7 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	}
 	public void resetMouse()
 	{
-		if (WebInput.enabled())
+		if (WebInput.enabled() || handheld)
 			return;
 		try
 		{
@@ -73,6 +82,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	}
 	public void keyPressed(KeyEvent e) 
 	{
+		if(!gameOn && handheld && handheldMenuKey(e.getKeyCode()))
+				return;
 		if(!gameOn) 
 			switch (e.getKeyCode())
 			{
@@ -102,6 +113,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 		if(!mp.life.isAlive)
 			return;
 		
+		if(handheld && handheldGameKey(e.getKeyCode(), true))
+			return;
 		switch (e.getKeyCode())
 		{
 		case KeyEvent.VK_S:
@@ -131,6 +144,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 	public void keyReleased(KeyEvent e) 
 	{
 		if(!gameOn) return;
+		if(handheld && handheldGameKey(e.getKeyCode(), false))
+			return;
 		switch (e.getKeyCode())
 		{
 
@@ -173,7 +188,7 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 
 	public void mouseMoved(MouseEvent e)
 	{
-		if (WebInput.enabled() || !gameOn)
+		if (handheld || WebInput.enabled() || !gameOn)
 			return;
 
 		int mouseX = e.getXOnScreen();
@@ -194,7 +209,7 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 
 	public void mouseClicked(MouseEvent e) 
 	{
-		if (WebInput.enabled() || !gameOn) return;
+		if (handheld || WebInput.enabled() || !gameOn) return;
 		if (mp.isDebugMode) return;
 		switch (e.getButton())
 		{
@@ -217,6 +232,8 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 
 	public void move()
 	{	
+		if(handheld)
+			handheldTick();
 		if(!mp.life.isAlive || !gameOn)
 		{
 			for (int i = 0; i < moveState.length; i++) 
@@ -285,4 +302,178 @@ public class Listener extends JPanel implements MouseMotionListener, MouseListen
 		mouseMoved(e);
 	}
 
+
+	// ---- Handheld keyboard controls (only active with -Dzh.handheld=true) ----
+	// Menu: Left/Right choose New Game / Resume / Exit, Enter or Space activates,
+	//       Up/Down change sensitivity, Q (or choosing Exit) quits.
+	// Game: arrows look, Space shoots (hold for repeated fire), Shift punches,
+	//       Q quits. WASD, R, M, Esc keep their original meaning.
+
+	private boolean handheldMenuKey(int code)
+	{
+		switch (code)
+		{
+		case KeyEvent.VK_LEFT:
+			moveMenuChoice(-1);
+			return true;
+		case KeyEvent.VK_RIGHT:
+			moveMenuChoice(1);
+			return true;
+		case KeyEvent.VK_UP:
+			changeSensitivity(10);
+			return true;
+		case KeyEvent.VK_DOWN:
+			changeSensitivity(-10);
+			return true;
+		case KeyEvent.VK_ENTER:
+		case KeyEvent.VK_SPACE:
+			activateMenuChoice();
+			return true;
+		case KeyEvent.VK_Q:
+			System.exit(0);
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	private boolean menuChoiceEnabled(int index)
+	{
+		javax.swing.JButton button = menuButtons[index];
+		return button.isEnabled() && button.isVisible();
+	}
+
+	private void moveMenuChoice(int step)
+	{
+		int next = menuChoice;
+		for (int i = 0; i < menuButtons.length; i++)
+		{
+			next = (next + step + menuButtons.length) % menuButtons.length;
+			if (menuChoiceEnabled(next))
+				break;
+		}
+		menuChoice = next;
+		mp.repaint();
+	}
+
+	private void activateMenuChoice()
+	{
+		if (!menuChoiceEnabled(menuChoice))
+			menuChoice = 0;
+		switch (menuChoice)
+		{
+		case 1:
+			mp.resumeGame();
+			break;
+		case 2:
+			System.exit(0);
+			break;
+		default:
+			mp.newGame();
+			break;
+		}
+	}
+
+	private void changeSensitivity(int delta)
+	{
+		javax.swing.JSlider slider = mp.sensitivity;
+		int value = slider.getValue() + delta;
+		value = Math.max(slider.getMinimum(), Math.min(slider.getMaximum(), value));
+		slider.setValue(value);
+		mp.repaint();
+	}
+
+	/** Called when the menu is shown, so the highlight starts on a sensible button. */
+	void handheldMenuShown(boolean preferResume)
+	{
+		if (!handheld)
+			return;
+		menuChoice = (preferResume && menuButtons[1].isEnabled()) ? 1 : 0;
+		shootHeld = false;
+		punchHeld = false;
+		for (int i = 0; i < lookState.length; i++)
+			lookState[i] = false;
+	}
+
+	private boolean handheldGameKey(int code, boolean pressed)
+	{
+		switch (code)
+		{
+		case KeyEvent.VK_LEFT:
+			lookState[0] = pressed;
+			return true;
+		case KeyEvent.VK_RIGHT:
+			lookState[1] = pressed;
+			return true;
+		case KeyEvent.VK_UP:
+			lookState[2] = pressed;
+			return true;
+		case KeyEvent.VK_DOWN:
+			lookState[3] = pressed;
+			return true;
+		case KeyEvent.VK_SPACE:
+			shootHeld = pressed;
+			if (pressed && mp.life.isAlive)
+				mp.shoot();
+			return true;
+		case KeyEvent.VK_SHIFT:
+			punchHeld = pressed;
+			if (pressed && mp.life.isAlive)
+				mp.hit();
+			return true;
+		case KeyEvent.VK_Q:
+			if (pressed)
+				System.exit(0);
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	private void handheldTick()
+	{
+		if (!gameOn || !mp.life.isAlive)
+		{
+			shootHeld = false;
+			punchHeld = false;
+			return;
+		}
+		double turn = Math.PI / 90 * Math.max(sensitivity, 10) / 100.0;
+		if (lookState[0])
+			mp.rotateYFix(-turn, mp.pMe.x, mp.pMe.y, mp.pMe.z);
+		if (lookState[1])
+			mp.rotateYFix(turn, mp.pMe.x, mp.pMe.y, mp.pMe.z);
+		if (lookState[2])
+			mp.rotateXFix(turn / 2, mp.pMe.x, mp.pMe.y, mp.pMe.z);
+		if (lookState[3])
+			mp.rotateXFix(-turn / 2, mp.pMe.x, mp.pMe.y, mp.pMe.z);
+		if (shootHeld)
+			mp.shoot();
+		if (punchHeld)
+			mp.hit();
+	}
+
+	void paintHandheldMenu(java.awt.Graphics page)
+	{
+		if (!handheld || gameOn)
+			return;
+		if (!menuChoiceEnabled(menuChoice))
+			menuChoice = 0;
+		javax.swing.JButton chosen = menuButtons[menuChoice];
+		java.awt.Graphics2D g = (java.awt.Graphics2D) page.create();
+		g.setColor(java.awt.Color.orange);
+		g.setStroke(new java.awt.BasicStroke(3f));
+		g.drawRoundRect(chosen.getX() - 3, chosen.getY() - 3, chosen.getWidth() + 5, chosen.getHeight() + 5, 8, 8);
+		g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 16));
+		int hintY = Handheld.LOGICAL_HEIGHT - 22;
+		g.setColor(new java.awt.Color(240, 240, 240));
+		String hint = "Left/Right: choose    Enter: select    Up/Down: sensitivity    Esc: resume";
+		int w = g.getFontMetrics().stringWidth(hint);
+		int hintX = (Handheld.LOGICAL_WIDTH - w) / 2;
+		g.setColor(new java.awt.Color(0, 0, 0, 170));
+		g.fillRoundRect(hintX - 12, hintY - 18, w + 24, 26, 12, 12);
+		g.setColor(new java.awt.Color(240, 240, 240));
+		g.drawString(hint, hintX, hintY);
+		g.dispose();
+	}
 }
